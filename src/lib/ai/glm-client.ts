@@ -68,8 +68,17 @@ function releaseSlot(): void {
   if (next) next();
 }
 
+/**
+ * AI is considered configured when EITHER a GLM_API_KEY is set (cloud) OR a
+ * GLM_BASE_URL is provided (standalone mode: any OpenAI-compatible local
+ * server such as Ollama / LM Studio / vLLM — no key required).
+ */
 export function isGlmConfigured(): boolean {
-  return Boolean(process.env.GLM_API_KEY);
+  return Boolean(process.env.GLM_API_KEY || process.env.GLM_BASE_URL);
+}
+
+export function isLocalAiMode(): boolean {
+  return !process.env.GLM_API_KEY && Boolean(process.env.GLM_BASE_URL);
 }
 
 export function glmModel(): string {
@@ -86,7 +95,8 @@ function sleep(ms: number): Promise<void> {
 
 async function callOnce(messages: GlmMessage[], opts: GlmCallOptions): Promise<GlmResponse> {
   const apiKey = process.env.GLM_API_KEY;
-  if (!apiKey) throw new GlmNotConfiguredError();
+  // Cloud mode needs a key; standalone mode (custom GLM_BASE_URL) runs keyless.
+  if (!apiKey && !process.env.GLM_BASE_URL) throw new GlmNotConfiguredError();
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), opts.timeoutMs ?? DEFAULT_TIMEOUT);
@@ -96,7 +106,7 @@ async function callOnce(messages: GlmMessage[], opts: GlmCallOptions): Promise<G
       method: 'POST',
       headers: {
         'content-type': 'application/json',
-        authorization: `Bearer ${apiKey}`,
+        ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}),
       },
       body: JSON.stringify({
         model: opts.jsonMode ? `${glmModel()}` : glmModel(),
@@ -218,7 +228,12 @@ export async function glmJson<T>(
 /** Connection test used by the Integrations page. */
 export async function glmTestConnection(): Promise<{ ok: boolean; message: string; model?: string }> {
   if (!isGlmConfigured()) {
-    return { ok: false, message: 'GLM_API_KEY is not set. AI features are disabled until configured.' };
+    return {
+      ok: false,
+      message:
+        'AI is not configured. Set GLM_API_KEY for cloud GLM, or set GLM_BASE_URL to any local OpenAI-compatible server ' +
+        '(e.g. Ollama: http://localhost:11434/v1) to run fully standalone and keyless. Without AI, the platform still works in deterministic mode.',
+    };
   }
   try {
     const res = await glmChat(

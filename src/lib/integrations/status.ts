@@ -1,4 +1,4 @@
-import { isGlmConfigured } from '@/lib/ai/glm-client';
+import { isGlmConfigured, isLocalAiMode, glmBaseUrl, glmModel } from '@/lib/ai/glm-client';
 import { isGscConfigured } from './search-console';
 import { isGa4Configured } from './ga4';
 import { isPageSpeedConfigured } from './pagespeed';
@@ -20,13 +20,15 @@ export function integrationStates(): IntegrationState[] {
   return [
     {
       provider: 'glm',
-      label: 'GLM (AI engine)',
+      label: isLocalAiMode() ? 'AI engine (local, keyless)' : 'GLM (AI engine)',
       configured: isGlmConfigured(),
       status: isGlmConfigured() ? 'connected' : 'not_configured',
       lastSyncedAt: null,
       lastError: null,
-      requiresEnv: ['GLM_API_KEY', 'GLM_MODEL', 'GLM_BASE_URL'],
-      docsHint: 'API key from your GLM provider (e.g. open.bigmodel.cn). Powers content analysis, intent, structure and rewriting.',
+      requiresEnv: ['GLM_API_KEY or GLM_BASE_URL', 'GLM_MODEL'],
+      docsHint: isLocalAiMode()
+        ? `Standalone mode: using local OpenAI-compatible endpoint ${glmBaseUrl()} with model "${glmModel()}" — no cloud key involved.`
+        : 'Optional. Cloud: GLM_API_KEY from your provider (server-only env var, never exposed to the browser). Standalone & free: point GLM_BASE_URL at a local server (Ollama/LM Studio/vLLM). Without AI the app still runs in deterministic mode.',
     },
     {
       provider: 'search_console',

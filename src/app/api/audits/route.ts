@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { withAuth, parseBody, jsonOk, jsonError, audit } from '@/lib/api/helpers';
+import { withAuth, parseBody, jsonOk, jsonError, jsonDbError, audit } from '@/lib/api/helpers';
 import { enqueueJob } from '@/lib/queue/enqueue';
 import { asJson } from '@/lib/supabase/json';
 import { parseAndValidateUrl } from '@/lib/security/ssrf';
@@ -81,18 +81,18 @@ export const POST = withAuth(
       })
       .select('id')
       .single();
-    if (insertError || !audit_) return jsonError('Could not create the audit.', 400);
+    if (insertError || !audit_) return jsonDbError(insertError, 'Could not create the audit.');
 
-    const jobId = await enqueueJob(ctx.supabase, {
+    const enqueued = await enqueueJob(ctx.supabase, {
       userId: ctx.userId,
       projectId,
       type: 'website_audit',
       payload: { auditId: audit_.id },
     });
-    if (!jobId) return jsonError('Could not queue the audit job.', 500);
+    if (!enqueued.jobId) return jsonDbError(enqueued.dbError, 'Could not queue the audit job.', 500);
 
     await audit(ctx, 'audit.start', 'audit', audit_.id, { type: data.type, target });
-    return jsonOk({ auditId: audit_.id, jobId, status: 'pending' }, 201);
+    return jsonOk({ auditId: audit_.id, jobId: enqueued.jobId, status: 'pending' }, 201);
   },
   { rateLimitAction: 'audit.start', mutating: true }
 );

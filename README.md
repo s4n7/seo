@@ -68,7 +68,13 @@ Apply the database migrations (see DEPLOYMENT.md §Local Setup), then register a
 
 ## Required & optional integrations
 
-Required: **Supabase** (URL + anon key + service role key). Optional (features degrade honestly, showing "unavailable" instead of fake data): **GLM** (AI analysis), **Google Search Console** (opportunities), **PageSpeed Insights** (CWV), **Google Ads** (Keyword Planner volume/CPC), **keyword provider** (DataForSEO), **SERP provider** (SerpAPI), **AdSense** (publisher revenue), **GA4**. All env vars are documented in `.env.example`.
+Required: **Supabase** (URL + anon key + service role key — apply `supabase/migrations/` first; the app detects unapplied migrations and shows a setup banner). Optional (features degrade honestly, showing "unavailable" instead of fake data): **GLM** (AI analysis), **Google Search Console** (opportunities), **PageSpeed Insights** (CWV), **Google Ads** (Keyword Planner volume/CPC), **keyword provider** (DataForSEO), **SERP provider** (SerpAPI), **AdSense** (publisher revenue), **GA4**. All env vars are documented in `.env.example`.
+
+### AI: optional, and your key never enters the build
+
+- **Without any AI config** the whole platform still works — audits, scoring, keyword research (deterministic ideas), planner and reports run in deterministic mode; AI-only features are labeled "unavailable", never stubbed.
+- `GLM_API_KEY` is a **server-only** env var (runtime API routes), never compiled into the bundle or sent to the browser.
+- **Fully standalone, zero-key option:** set `GLM_BASE_URL` to any local OpenAI-compatible server (Ollama: `http://localhost:11434/v1`, LM Studio, vLLM) and `GLM_MODEL` to a local model — the app runs keyless and offline. There is deliberately no "auto-discovered free API endpoint" feature: any key embedded in a downloadable app leaks to every user, so the honest options are your own key, your own local model, or no AI.
 
 ## White-hat policy
 

@@ -15,11 +15,17 @@ export interface EnqueueOptions {
   runAt?: Date;
 }
 
+export interface EnqueueResult {
+  jobId: string | null;
+  /** Raw PostgREST error when the insert failed (e.g. PGRST205 missing migrations). */
+  dbError: { code?: string; message?: string } | null;
+}
+
 export async function enqueueJob(
   db: Db,
   job: { userId: string; projectId?: string | null; type: JobType; payload: Record<string, unknown> },
   options: EnqueueOptions = {}
-): Promise<string | null> {
+): Promise<EnqueueResult> {
   const { data, error } = await db
     .from('background_jobs')
     .insert({
@@ -36,9 +42,9 @@ export async function enqueueJob(
     .single();
   if (error) {
     console.error('enqueueJob failed:', error.message);
-    return null;
+    return { jobId: null, dbError: { code: (error as { code?: string }).code, message: error.message } };
   }
-  return data?.id ?? null;
+  return { jobId: data?.id ?? null, dbError: null };
 }
 
 export async function getJob(db: Db, jobId: string, userId: string) {

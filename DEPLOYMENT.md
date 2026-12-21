@@ -196,9 +196,20 @@ Click **Deploy**. First build takes ~2–3 minutes.
 
 | Symptom | Fix |
 | --- | --- |
+| `Could not find the table 'public.audits' in the schema cache` (or the app shows "Database setup required") | The **migrations were not applied** to the Supabase project your env vars point at (or they point at a different project than the one you migrated). Apply `supabase/migrations/00001–00009` in order: `npx supabase link --project-ref YOUR_REF && npx supabase db push`, or paste each file into the Supabase SQL editor. Verify locally anytime with `npm run db:validate`. The app detects this and shows a setup banner with these steps. |
 | Login loops / 500s | `NEXT_PUBLIC_SUPABASE_*` missing or mismatched; check Site URL in Supabase Auth settings |
 | Audits stay "pending" | Worker not running — press "Run pending jobs now" (Settings) or call `/api/cron/worker` with the secret |
 | "encryption key missing" when connecting GSC | set `APP_ENCRYPTION_KEY`, then re-authorize |
 | CWV shows "unavailable" | expected without `GOOGLE_PAGESPEED_API_KEY` — not an error |
 | Keyword metrics "unavailable" | expected without `KEYWORD_PROVIDER` / Google Ads — never fabricated |
+| AI features say "GLM not configured" | optional — set `GLM_API_KEY`, or run fully standalone: `GLM_BASE_URL=http://localhost:11434/v1` + `GLM_MODEL=qwen2.5:7b` with a local Ollama/LM Studio/vLLM server (keyless). Everything else works in deterministic mode |
 | Google OAuth `redirect_uri_mismatch` | add `{APP_URL}/api/integrations/gsc/callback` to the OAuth client |
+
+### Is my AI API key exposed in the build?
+
+No. `GLM_API_KEY` (like all non-`NEXT_PUBLIC_*` env vars) is **server-only**: it is
+read at runtime inside API routes and never inlined into the JavaScript bundle,
+never shipped to the browser, and never written to the repository. On Vercel it
+lives only in Project Settings → Environment Variables (mark it **Sensitive**).
+For a zero-key setup, run a local OpenAI-compatible model (see the AI row above
+or `.env.example`) — the app then needs no cloud AI credentials at all.

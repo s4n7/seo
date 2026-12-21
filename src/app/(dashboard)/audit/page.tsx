@@ -60,6 +60,7 @@ export default function AuditPage() {
 
   const list = useApi<{ audits: AuditList['audits'] } & { projects: { id: string; name: string; url: string }[] }>('/api/audits', { pollMs: auditId ? 5000 : 0 });
   const detail = useApi<AuditDetail>(auditId ? `/api/audits/${auditId}` : null, { pollMs: 4000 });
+  const setup = useApi<{ migrationsApplied: boolean; hint: string | null }>('/api/setup/status');
 
   const [target, setTarget] = React.useState('');
   const [auditType, setAuditType] = React.useState('single_page');
@@ -84,7 +85,12 @@ export default function AuditPage() {
     const res = await apiCall<{ auditId: string; jobId: string }>('/api/audits', 'POST', body);
     setStarting(false);
     if (!res.ok) {
-      toast({ title: 'Could not start the audit', description: res.error, variant: 'error' });
+      toast({
+        title: res.code === 'MIGRATIONS_NOT_APPLIED' ? 'Database setup required' : 'Could not start the audit',
+        description: res.detail ?? res.error,
+        variant: 'error',
+      });
+      await setup.refresh();
       return;
     }
     toast({ title: 'Audit queued', description: 'The crawler is running in the background.', variant: 'success' });
@@ -118,6 +124,16 @@ export default function AuditPage() {
           SSRF-protected crawler that respects robots.txt. Technical, on-page, content and structured-data analysis with a transparent weighted score.
         </p>
       </div>
+
+      {setup.data && setup.data.migrationsApplied === false && (
+        <div className="rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-100">
+          <div className="font-semibold">Database setup required — migrations are not applied</div>
+          <p className="mt-1 text-xs leading-relaxed">{setup.data.hint}</p>
+          <p className="mt-2 text-xs">
+            After applying them, refresh this page and run the audit again. The database layer itself is verified — this is a one-time setup step.
+          </p>
+        </div>
+      )}
 
       <Card>
         <CardHeader>

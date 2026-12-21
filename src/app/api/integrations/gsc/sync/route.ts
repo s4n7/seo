@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { withAuth, parseBody, jsonOk, jsonError, audit } from '@/lib/api/helpers';
+import { withAuth, parseBody, jsonOk, jsonError, jsonDbError, audit } from '@/lib/api/helpers';
 import { enqueueJob } from '@/lib/queue/enqueue';
 import { asJson } from '@/lib/supabase/json';
 import { decryptTokens } from '@/lib/integrations/google-oauth';
@@ -55,7 +55,7 @@ export const POST = withAuth(
     const days = Math.round((new Date(data.endDate).getTime() - new Date(data.startDate).getTime()) / 86400000) + 1;
     if (days > 500) return jsonError('Date range too long (max ~16 months per sync)', 422);
 
-    const jobId = await enqueueJob(
+    const enqueued = await enqueueJob(
       ctx.supabase,
       {
         userId: ctx.userId,
@@ -65,10 +65,10 @@ export const POST = withAuth(
       },
       { maxAttempts: 2 }
     );
-    if (!jobId) return jsonError('Could not queue the sync job.', 500);
+    if (!enqueued.jobId) return jsonDbError(enqueued.dbError, 'Could not queue the sync job.', 500);
 
     await audit(ctx, 'gsc.sync', 'integration', integration?.id ?? null, { property, days });
-    return jsonOk({ jobId, property, days, status: 'pending' }, 202);
+    return jsonOk({ jobId: enqueued.jobId, property, days, status: 'pending' }, 202);
   },
   { rateLimitAction: 'gsc.sync', mutating: true }
 );

@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { computePageScore, aggregateSiteScore, SCORING_METHODOLOGY } from '@/lib/seo/scoring/audit-score';
-import { analyzeContentQuality, findNearDuplicates, depthLabel } from '@/lib/seo/analysis/content';
+import { analyzeContentQuality, findNearDuplicates, depthLabel, type ContentQualityResult } from '@/lib/seo/analysis/content';
 import { analyzeReadability } from '@/lib/seo/analysis/readability';
-import type { SeoIssue, StructuredDataFinding, PagePerformance, ContentQualityResult } from '@/types/domain';
+import type { SeoIssue, StructuredDataFinding, PagePerformance } from '@/types/domain';
 
 const issue = (severity: SeoIssue['severity'], category: SeoIssue['category'] = 'technical'): SeoIssue => ({
   category,

@@ -29,6 +29,35 @@ export function jsonOk(data: unknown, status = 200): NextResponse {
 }
 
 /**
+ * PostgREST signals missing migrations with code PGRST205
+ * ("Could not find the table 'public.x' in the schema cache").
+ */
+export function isMissingMigrationsError(error: { code?: string; message?: string } | null | undefined): boolean {
+  if (!error) return false;
+  return error.code === 'PGRST205' || /schema cache/i.test(error.message ?? '');
+}
+
+const MIGRATIONS_HINT =
+  'Apply every SQL file from supabase/migrations/ in order (00001 → 00009) to your Supabase project: ' +
+  '`npx supabase link --project-ref YOUR_REF && npx supabase db push`, or paste each file into the Supabase SQL editor and run it. ' +
+  'Also confirm NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY / SUPABASE_SERVICE_ROLE_KEY point to the SAME project you migrated. ' +
+  'See DEPLOYMENT.md → Local Setup → step 6.';
+
+/**
+ * Maps DB errors to actionable responses; missing-migration errors return
+ * 503 with a MIGRATIONS_NOT_APPLIED code the UI renders as a setup banner.
+ */
+export function jsonDbError(error: unknown, fallback: string, status = 400): NextResponse {
+  if (isMissingMigrationsError(error as { code?: string; message?: string })) {
+    return NextResponse.json(
+      { error: 'Database migrations are not applied yet.', detail: MIGRATIONS_HINT, code: 'MIGRATIONS_NOT_APPLIED' },
+      { status: 503 }
+    );
+  }
+  return jsonError(fallback, status);
+}
+
+/**
  * Wraps a route handler with: same-origin check (mutating verbs),
  * session auth, optional rate limit action, and safe error handling.
  */
