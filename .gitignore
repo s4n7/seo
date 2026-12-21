@@ -1,0 +1,14 @@
+# local data & generated reports
+data/
+# python
+__pycache__/
+*.pyc
+*.egg-info/
+.venv/
+venv/
+# streamlit
+.streamlit/secrets.toml
+# editors / os
+.DS_Store
+.idea/
+.vscode/
